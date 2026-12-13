@@ -602,25 +602,65 @@
         // =========================================================================
         // INITIALIZATION
         // =========================================================================
+        // Safety net: never leave the user staring at the loading screen.
+        // If anything fails (e.g. WebGL unavailable in an in-app browser),
+        // dismiss the loader and show a clear message instead of spinning forever.
+        function dismissLoaderWithMessage(msg) {
+            const loader = document.getElementById('loader');
+            if (!loader) return;
+            loader.style.opacity = '0';
+            setTimeout(() => {
+                loader.remove();
+                if (msg) {
+                    const banner = document.createElement('div');
+                    banner.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:9999;max-width:86vw;padding:18px 22px;border-radius:14px;background:rgba(10,20,14,.92);color:#f4cf78;font-size:15px;line-height:1.7;text-align:center;border:1px solid rgba(244,207,120,.45);box-shadow:0 8px 40px rgba(0,0,0,.5);';
+                    banner.textContent = msg;
+                    document.body.appendChild(banner);
+                }
+            }, 600);
+        }
+        // Hard fallback: if init hasn't revealed the scene within 8s, force it.
+        setTimeout(() => {
+            const loader = document.getElementById('loader');
+            if (loader && !window.__TREE_STARTED__) {
+                dismissLoaderWithMessage('当前浏览器打不开 3D 画面（可能是微信内置浏览器不支持 WebGL），请用 Safari 或 Chrome 打开本链接，摄像头手势和鼠标操作都可以正常使用。');
+            }
+        }, 8000);
+
         async function init() {
-            initThree();
-            setupLuxuryEnvironment();
-            setupLights();
-            createProceduralTextures();
+            try {
+                // Fail fast with a clear message when WebGL is unavailable
+                // (common in WeChat / in-app browsers) instead of hanging.
+                const _glTest = document.createElement('canvas');
+                const _gl = _glTest.getContext('webgl2') || _glTest.getContext('webgl');
+                if (!_gl) {
+                    dismissLoaderWithMessage('当前浏览器不支持 WebGL，3D 圣诞树无法显示。请用 Safari 或 Chrome 打开本链接。');
+                    return;
+                }
+                initThree();
+                setupLuxuryEnvironment();
+                setupLights();
+                createProceduralTextures();
 
-            createTreeOrnaments();
-            createStarTopper();
-            createFloorHalo();
-            createFairyGarland();
-            createGoldenStardust();
-            createNebulaMist();
-            createScatterAmbiance();
-            initPhotos();
+                createTreeOrnaments();
+                createStarTopper();
+                createFloorHalo();
+                createFairyGarland();
+                createGoldenStardust();
+                createNebulaMist();
+                createScatterAmbiance();
+                initPhotos();
 
-            setupPostProcessing();
-            setupEvents();
+                setupPostProcessing();
+                setupEvents();
+            } catch (err) {
+                console.error('3D init failed:', err);
+                dismissLoaderWithMessage('3D 初始化失败（' + (err && err.message ? err.message : '未知错误') + '）。请用 Safari 或 Chrome 打开本链接再试。');
+                return;
+            }
 
             // Reveal the 3D scene immediately — don't block on webcam/MediaPipe!
+            window.__TREE_STARTED__ = true;
             requestAnimationFrame(() => {
                 const loader = document.getElementById('loader');
                 if (loader) {
